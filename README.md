@@ -114,3 +114,46 @@ PostgreSQL設定（docker-compose.yml）:
 - `effective_cache_size=1GB`
 
 （本番巨大インスタンスではなく、普通のDB環境を再現）
+
+## 実測結果
+
+`results/SUMMARY.md` に15シナリオの実測値一覧があります。個別の生ログ(EXPLAIN出力)は `results/*.txt`、各シナリオの再現SQLは `scenarios/*.sql` にあります。
+
+## DBeaverで再現してスクリーンショットを撮る
+
+### 1. 接続設定(最初の1回だけ)
+
+DBeaverで「新しい接続」→ PostgreSQL を選択し、以下を入力します。
+
+| 項目 | 値 |
+|---|---|
+| Host | `localhost` |
+| Port | `5455` |
+| Database | `ectuning` |
+| Username | `lab` |
+| Password | `lab` |
+
+接続テストが通ったら保存してください。`make up` でコンテナが起動している必要があります。
+
+### 2. 基本操作: SQLエディタと実行計画の見方
+
+1. 接続を選んだ状態で `SQL Editor → New SQL Script` を開く
+2. 各シナリオの `-- === BEFORE ===` の下のSQLを貼り付ける
+3. カーソルをそのSQL文の中に置いた状態で `Ctrl+Enter`(単文実行)ではなく、**実行計画付きで実行**したい場合は SQL文の頭に `EXPLAIN (ANALYZE, BUFFERS)` が付いているものをそのまま実行する
+4. 結果パネルの下に出る「Explain plan」タブ(または `Execution Plan` タブ)をクリックすると、Seq Scan/Index Scan/Sort/Nested Loopなどがツリー表示・図示される。ここをスクリーンショットする
+5. `scenarios/*.sql` の `-- === FIX ===` のSQLを実行してインデックス等を作成する
+6. 同じBEFOREのSQLをもう一度実行し、Explain plainタブが変化していることを確認・スクリーンショットする(`-- === AFTER ===` に実測値のコメントあり)
+
+### 3. シナリオ別の注意点
+
+ほとんどのシナリオは「BEFORE実行 → FIX実行 → 同じSQLをAFTERとして再実行」で再現できますが、一部だけ注意が必要です。
+
+- **既にすべての対処(インデックス等)が適用済みの状態で `make load` している場合**: 現在のDBは筆者がBEFORE→AFTERを一通り実行し終えた状態(=全て対処済み)です。BEFOREの状態を再現してスクリーンショットを撮りたい場合は、対応する `DROP INDEX` / `DROP STATISTICS` / `DROP MATERIALIZED VIEW` を先に実行してから同じSQLを流し、確認後に `scenarios/*.sql` の `FIX` を再実行して元に戻してください(索引名は各 `scenarios/*.sql` に記載)。
+- **シナリオ4(マテリアライズドビュー)**: `DROP MATERIALIZED VIEW mv_prefecture_category_sales;` でBEFORE状態に戻せます。
+- **シナリオ9・10**: 追加した複合インデックス/拡張統計をそれぞれ `DROP INDEX idx_orders_customer_orderedat;` / `DROP STATISTICS stx_orders_pref_mcv;` + `ANALYZE orders;` で外せます。
+- **シナリオ13(同時アクセス)**: DBeaverのExplain plainでは再現できません。ターミナルで `bench/13_hotrow_before.sql` / `bench/13_hotrow_after.sql` を `pgbench` に渡して実行し、ターミナルの出力(tps・latency average)をキャプチャしてください。
+  ```bash
+  docker compose exec postgres pgbench -U lab -d ectuning -c 32 -j 32 -T 8 -f /path/to/13_hotrow_before.sql
+  ```
+- **シナリオ14(パーティショニング/削除)**: `DELETE FROM access_logs WHERE occurred_at < '2024-08-01'` は既に1回実行済みで2024年7月分のデータは実際に削除されています。同じ規模の削除をもう一度見せたい場合は、別の月(例: `occurred_at >= '2024-08-01' AND occurred_at < '2024-09-01'`)に対して同じ手順(モノリシックのDELETE vs `access_logs_by_month` の該当パーティションを `DETACH PARTITION` + `DROP TABLE`)を実行してください。
+
