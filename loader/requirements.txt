@@ -1,2 +1,2 @@
-psycopg[binary]==3.2.1
-Faker==28.8.1
+psycopg[binary]==3.3.4
+Faker==25.0.0

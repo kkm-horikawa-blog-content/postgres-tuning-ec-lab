@@ -2,9 +2,11 @@
 import argparse
 import sys
 import random
+import json
 from datetime import datetime, timedelta
-from io import StringIO
+from typing import Generator, Tuple, Any, Optional
 import psycopg
+from psycopg.types.json import Jsonb
 from faker import Faker
 
 def parse_args() -> argparse.Namespace:
@@ -22,10 +24,8 @@ class SeedPool:
         self.faker = faker_instance
         self.scale = scale
         
-        # Generate seed pools (one-time generation)
         self.first_names = [faker_instance.first_name() for _ in range(5000)]
         self.last_names = [faker_instance.last_name() for _ in range(5000)]
-        self.emails = [faker_instance.email() for _ in range(10000)]
         self.prefectures = [
             "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
             "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県",
@@ -36,11 +36,7 @@ class SeedPool:
             "宮崎県", "鹿児島県", "沖縄県"
         ]
         self.product_names = [faker_instance.word() + " " + faker_instance.word() for _ in range(3000)]
-        self.category_names = [faker_instance.word() for _ in range(200)]
-        self.tag_names = [faker_instance.word() for _ in range(500)]
-        self.warehouse_names = [faker_instance.city() for _ in range(20)]
         
-        # Review comment text patterns (including keywords for search testing)
         self.review_patterns = [
             "壊れやすい商品で困った",
             "梱包が丁寧で満足",
@@ -79,42 +75,50 @@ def build_scale_factors(scale: int) -> dict:
         "access_logs": max(int(scale * 20000000 / 1000000), 10000),
     }
 
+def copy_rows(
+    conn: psycopg.Connection,
+    table: str,
+    columns: list[str],
+    rows: Generator[Tuple[Any, ...], None, None]
+) -> int:
+    """Stream rows into table using psycopg3 COPY"""
+    row_count = 0
+    cols_str = ", ".join(columns)
+    with conn.cursor().copy(f"COPY {table} ({cols_str}) FROM STDIN") as cp:
+        for row in rows:
+            cp.write_row(row)
+            row_count += 1
+            if row_count % 1000000 == 0:
+                log_progress(f"  {row_count:,} rows")
+    return row_count
+
 def load_customers(conn: psycopg.Connection, pool: SeedPool, count: int) -> None:
     log_progress(f"Loading {count:,} customers...")
     base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
     
-    with conn.cursor() as cur:
-        buffer = StringIO()
+    def row_generator() -> Generator[Tuple[str, str, str, str, datetime], None, None]:
         for i in range(count):
             first = random.choice(pool.first_names)
             last = random.choice(pool.last_names)
             name = f"{last} {first}"
-            email = random.choice(pool.emails)
+            email = f"user{i:08d}@example.com"
             prefecture = random.choice(pool.prefectures)
             segment = random.choice(["bronze", "silver", "gold", "platinum"])
             created = base_time + timedelta(days=random.randint(0, 730))
-            
-            buffer.write(f"{name}\t{email}\t{prefecture}\t{segment}\t{created.isoformat()}\n")
-            
-            if (i + 1) % 1000000 == 0:
-                log_progress(f"  {i + 1:,} rows ({i + 1 / (i + 1):.1f} rows/s)")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "customers", columns=["name", "email", "prefecture", "segment", "created_at"])
-        conn.commit()
+            yield (name, email, prefecture, segment, created)
+    
+    copy_rows(conn, "customers", ["name", "email", "prefecture", "segment", "created_at"], row_generator())
+    conn.commit()
 
 def load_addresses(conn: psycopg.Connection, pool: SeedPool, customer_count: int) -> None:
     log_progress(f"Loading ~{int(customer_count * 1.33):,} addresses...")
     
     with conn.cursor() as cur:
-        # Get customer IDs
         cur.execute("SELECT id FROM customers ORDER BY id")
         customer_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        row_count = 0
+    
+    def row_generator() -> Generator[Tuple[int, str, str, str, str, bool], None, None]:
         for customer_id in customer_ids:
-            # 1-3 addresses per customer
             addr_count = random.randint(1, 3)
             for _ in range(addr_count):
                 postal = f"{random.randint(100, 999):03d}{random.randint(0, 9999):04d}"
@@ -122,45 +126,34 @@ def load_addresses(conn: psycopg.Connection, pool: SeedPool, customer_count: int
                 city = random.choice(pool.prefectures)
                 address_line = f"{random.randint(1, 100)}-{random.randint(1, 100)}-{random.randint(1, 100)}"
                 is_default = random.choice([True, False])
-                
-                buffer.write(f"{customer_id}\t{postal}\t{prefecture}\t{city}\t{address_line}\t{is_default}\n")
-                row_count += 1
-                
-                if row_count % 1000000 == 0:
-                    log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "addresses", columns=["customer_id", "postal_code", "prefecture", "city", "address_line", "is_default"])
-        conn.commit()
+                yield (customer_id, postal, prefecture, city, address_line, is_default)
+    
+    copy_rows(conn, "addresses", ["customer_id", "postal_code", "prefecture", "city", "address_line", "is_default"], row_generator())
+    conn.commit()
 
 def load_categories(conn: psycopg.Connection, pool: SeedPool) -> None:
     log_progress("Loading product categories...")
     
-    with conn.cursor() as cur:
-        buffer = StringIO()
-        # Parent categories
+    def row_generator() -> Generator[Tuple[Optional[int], str], None, None]:
         for i in range(5):
             name = f"カテゴリ{i+1}"
-            buffer.write(f"\\N\t{name}\n")
+            yield (None, name)
         
-        # Child categories
         for parent_id in range(1, 6):
             for i in range(8):
                 name = f"カテゴリ{parent_id}-{i+1}"
-                buffer.write(f"{parent_id}\t{name}\n")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "product_categories", columns=["parent_id", "name"])
-        conn.commit()
+                yield (parent_id, name)
+    
+    copy_rows(conn, "product_categories", ["parent_id", "name"], row_generator())
+    conn.commit()
 
 def load_products(conn: psycopg.Connection, pool: SeedPool, count: int) -> None:
     log_progress(f"Loading {count:,} products...")
     base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
     
-    with conn.cursor() as cur:
-        buffer = StringIO()
-        for i in range(count):
-            category_id = random.randint(6, 40)  # Child categories
+    def row_generator() -> Generator[Tuple[int, str, int, Jsonb, str, datetime], None, None]:
+        for _ in range(count):
+            category_id = random.randint(6, 40)
             name = random.choice(pool.product_names)
             price = random.randint(100, 100000)
             colors = ["赤", "青", "緑", "黒", "白", "黄"]
@@ -173,15 +166,10 @@ def load_products(conn: psycopg.Connection, pool: SeedPool, count: int) -> None:
             }
             description = f"高品質な{name}です。"
             created = base_time + timedelta(days=random.randint(0, 730))
-            
-            buffer.write(f"{category_id}\t{name}\t{price}\t{str(attributes).replace(chr(39), '\"')}\t{description}\t{created.isoformat()}\n")
-            
-            if (i + 1) % 1000000 == 0:
-                log_progress(f"  {i + 1:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "products", columns=["category_id", "name", "price", "attributes", "description", "created_at"])
-        conn.commit()
+            yield (category_id, name, price, Jsonb(attributes), description, created)
+    
+    copy_rows(conn, "products", ["category_id", "name", "price", "attributes", "description", "created_at"], row_generator())
+    conn.commit()
 
 def load_product_images(conn: psycopg.Connection, product_count: int) -> None:
     log_progress(f"Loading ~{int(product_count * 3):,} product images...")
@@ -189,81 +177,64 @@ def load_product_images(conn: psycopg.Connection, product_count: int) -> None:
     with conn.cursor() as cur:
         cur.execute("SELECT id FROM products ORDER BY id")
         product_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        row_count = 0
-        base_time = datetime.now(datetime.now().astimezone().tzinfo)
+    
+    base_time = datetime.now(datetime.now().astimezone().tzinfo)
+    
+    def row_generator() -> Generator[Tuple[int, str, int, datetime], None, None]:
         for product_id in product_ids:
-            # 2-5 images per product
             img_count = random.randint(2, 5)
             for pos in range(img_count):
                 url = f"https://example.com/products/{product_id}/image_{pos}.jpg"
                 created = base_time - timedelta(days=random.randint(0, 730))
-                
-                buffer.write(f"{product_id}\t{url}\t{pos}\t{created.isoformat()}\n")
-                row_count += 1
-                
-                if row_count % 1000000 == 0:
-                    log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "product_images", columns=["product_id", "url", "position", "created_at"])
-        conn.commit()
-
-def load_tags(conn: psycopg.Connection, pool: SeedPool) -> None:
-    log_progress(f"Loading {len(pool.tag_names)} tags...")
+                yield (product_id, url, pos, created)
     
-    with conn.cursor() as cur:
-        buffer = StringIO()
-        for tag in pool.tag_names:
-            buffer.write(f"{tag}\n")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "tags", columns=["name"])
-        conn.commit()
+    copy_rows(conn, "product_images", ["product_id", "url", "position", "created_at"], row_generator())
+    conn.commit()
+
+def load_tags(conn: psycopg.Connection) -> None:
+    log_progress("Loading 500 tags...")
+    
+    def row_generator() -> Generator[Tuple[str], None, None]:
+        for i in range(500):
+            tag = f"tag_{i:04d}"
+            yield (tag,)
+    
+    copy_rows(conn, "tags", ["name"], row_generator())
+    conn.commit()
 
 def load_product_tags(conn: psycopg.Connection, product_count: int) -> None:
-    log_progress(f"Loading product tags...")
+    log_progress("Loading product tags...")
     
     with conn.cursor() as cur:
         cur.execute("SELECT id FROM products ORDER BY id")
         product_ids = [row[0] for row in cur.fetchall()]
         cur.execute("SELECT id FROM tags ORDER BY id")
         tag_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        row_count = 0
+    
+    def row_generator() -> Generator[Tuple[int, int], None, None]:
         for product_id in product_ids:
-            # 1-4 tags per product
             tag_count = random.randint(1, 4)
             selected_tags = random.sample(tag_ids, min(tag_count, len(tag_ids)))
             for tag_id in selected_tags:
-                buffer.write(f"{product_id}\t{tag_id}\n")
-                row_count += 1
-                
-                if row_count % 1000000 == 0:
-                    log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "product_tags", columns=["product_id", "tag_id"])
-        conn.commit()
+                yield (product_id, tag_id)
+    
+    copy_rows(conn, "product_tags", ["product_id", "tag_id"], row_generator())
+    conn.commit()
 
 def load_warehouses(conn: psycopg.Connection, pool: SeedPool) -> None:
     log_progress("Loading warehouses...")
     
-    with conn.cursor() as cur:
-        buffer = StringIO()
+    def row_generator() -> Generator[Tuple[str, str], None, None]:
         for i in range(15):
             name = f"倉庫_{i+1}"
             prefecture = random.choice(pool.prefectures)
-            buffer.write(f"{name}\t{prefecture}\n")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "warehouses", columns=["name", "prefecture"])
-        conn.commit()
+            yield (name, prefecture)
+    
+    copy_rows(conn, "warehouses", ["name", "prefecture"], row_generator())
+    conn.commit()
 
 def load_inventories(conn: psycopg.Connection, product_count: int) -> None:
-    log_progress(f"Loading inventories...")
+    log_progress("Loading inventories...")
     
     with conn.cursor() as cur:
         cur.execute("SELECT id FROM products ORDER BY id LIMIT 50")
@@ -272,32 +243,22 @@ def load_inventories(conn: psycopg.Connection, product_count: int) -> None:
         regular_products = [row[0] for row in cur.fetchall()]
         cur.execute("SELECT id FROM warehouses ORDER BY id")
         warehouse_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        row_count = 0
-        
-        # Hot products: single warehouse, low stock
+    
+    def row_generator() -> Generator[Tuple[int, int, int], None, None]:
         for product_id in hot_products:
             warehouse_id = random.choice(warehouse_ids)
             stock = random.randint(5, 50)
-            buffer.write(f"{product_id}\t{warehouse_id}\t{stock}\n")
-            row_count += 1
+            yield (product_id, warehouse_id, stock)
         
-        # Regular products: distributed across warehouses
         for product_id in regular_products[:5000]:
             wh_count = random.randint(1, 5)
             for _ in range(wh_count):
                 warehouse_id = random.choice(warehouse_ids)
                 stock = random.randint(100, 1000)
-                buffer.write(f"{product_id}\t{warehouse_id}\t{stock}\n")
-                row_count += 1
-                
-                if row_count % 1000000 == 0:
-                    log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "inventories", columns=["product_id", "warehouse_id", "stock"])
-        conn.commit()
+                yield (product_id, warehouse_id, stock)
+    
+    copy_rows(conn, "inventories", ["product_id", "warehouse_id", "stock"], row_generator())
+    conn.commit()
 
 def load_carts(conn: psycopg.Connection, customer_count: int) -> None:
     log_progress(f"Loading ~{customer_count:,} carts...")
@@ -305,16 +266,16 @@ def load_carts(conn: psycopg.Connection, customer_count: int) -> None:
     with conn.cursor() as cur:
         cur.execute("SELECT id FROM customers ORDER BY id")
         customer_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        base_time = datetime.now(datetime.now().astimezone().tzinfo)
+    
+    base_time = datetime.now(datetime.now().astimezone().tzinfo)
+    
+    def row_generator() -> Generator[Tuple[int, datetime], None, None]:
         for customer_id in customer_ids:
             created = base_time - timedelta(days=random.randint(0, 30))
-            buffer.write(f"{customer_id}\t{created.isoformat()}\n")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "carts", columns=["customer_id", "created_at"])
-        conn.commit()
+            yield (customer_id, created)
+    
+    copy_rows(conn, "carts", ["customer_id", "created_at"], row_generator())
+    conn.commit()
 
 def load_cart_items(conn: psycopg.Connection) -> None:
     log_progress("Loading cart items...")
@@ -324,39 +285,31 @@ def load_cart_items(conn: psycopg.Connection) -> None:
         cart_ids = [row[0] for row in cur.fetchall()]
         cur.execute("SELECT id FROM products ORDER BY id")
         product_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        row_count = 0
+    
+    def row_generator() -> Generator[Tuple[int, int, int], None, None]:
         for cart_id in cart_ids:
-            # 1-5 items per cart
             item_count = random.randint(1, 5)
             for _ in range(item_count):
                 product_id = random.choice(product_ids)
                 quantity = random.randint(1, 10)
-                buffer.write(f"{cart_id}\t{product_id}\t{quantity}\n")
-                row_count += 1
-                
-                if row_count % 1000000 == 0:
-                    log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "cart_items", columns=["cart_id", "product_id", "quantity"])
-        conn.commit()
+                yield (cart_id, product_id, quantity)
+    
+    copy_rows(conn, "cart_items", ["cart_id", "product_id", "quantity"], row_generator())
+    conn.commit()
 
 def load_coupons(conn: psycopg.Connection) -> None:
     log_progress("Loading coupons...")
     
-    with conn.cursor() as cur:
-        buffer = StringIO()
+    def row_generator() -> Generator[Tuple[str, int, datetime], None, None]:
+        created_base = datetime.now(datetime.now().astimezone().tzinfo)
         for i in range(100):
             code = f"COUPON{i+1:05d}"
             discount = random.randint(5, 50)
-            created = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=random.randint(1, 365))
-            buffer.write(f"{code}\t{discount}\t{created.isoformat()}\n")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "coupons", columns=["code", "discount_rate", "created_at"])
-        conn.commit()
+            created = created_base - timedelta(days=random.randint(1, 365))
+            yield (code, discount, created)
+    
+    copy_rows(conn, "coupons", ["code", "discount_rate", "created_at"], row_generator())
+    conn.commit()
 
 def load_orders(conn: psycopg.Connection, order_count: int, pool: SeedPool) -> None:
     log_progress(f"Loading {order_count:,} orders...")
@@ -365,14 +318,12 @@ def load_orders(conn: psycopg.Connection, order_count: int, pool: SeedPool) -> N
         cur.execute("SELECT id, prefecture FROM customers ORDER BY id")
         customer_prefs = {row[0]: row[1] for row in cur.fetchall()}
         customer_ids = list(customer_prefs.keys())
-        
-        buffer = StringIO()
-        base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
-        
-        for i in range(order_count):
+    
+    base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
+    
+    def row_generator() -> Generator[Tuple[int, str, datetime, int, str], None, None]:
+        for _ in range(order_count):
             customer_id = random.choice(customer_ids)
-            
-            # Skewed status distribution
             rand_status = random.random()
             if rand_status < 0.90:
                 status = "completed"
@@ -385,22 +336,16 @@ def load_orders(conn: psycopg.Connection, order_count: int, pool: SeedPool) -> N
             
             ordered = base_time + timedelta(days=random.randint(0, 730))
             
-            # Correlated shipping prefecture
             if random.random() < 0.80:
                 shipping_prefecture = customer_prefs[customer_id]
             else:
                 shipping_prefecture = random.choice(pool.prefectures)
             
             total_amount = random.randint(1000, 100000)
-            
-            buffer.write(f"{customer_id}\t{status}\t{ordered.isoformat()}\t{total_amount}\t{shipping_prefecture}\n")
-            
-            if (i + 1) % 1000000 == 0:
-                log_progress(f"  {i + 1:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "orders", columns=["customer_id", "status", "ordered_at", "total_amount", "shipping_prefecture"])
-        conn.commit()
+            yield (customer_id, status, ordered, total_amount, shipping_prefecture)
+    
+    copy_rows(conn, "orders", ["customer_id", "status", "ordered_at", "total_amount", "shipping_prefecture"], row_generator())
+    conn.commit()
 
 def load_order_items(conn: psycopg.Connection, order_count: int) -> None:
     log_progress("Loading order items...")
@@ -410,25 +355,18 @@ def load_order_items(conn: psycopg.Connection, order_count: int) -> None:
         order_ids = [row[0] for row in cur.fetchall()]
         cur.execute("SELECT id FROM products ORDER BY id")
         product_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        row_count = 0
+    
+    def row_generator() -> Generator[Tuple[int, int, int, int], None, None]:
         for order_id in order_ids:
-            # 1-5 items per order
             item_count = random.randint(1, 5)
             for _ in range(item_count):
                 product_id = random.choice(product_ids)
                 quantity = random.randint(1, 10)
                 unit_price = random.randint(100, 50000)
-                buffer.write(f"{order_id}\t{product_id}\t{quantity}\t{unit_price}\n")
-                row_count += 1
-                
-                if row_count % 1000000 == 0:
-                    log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "order_items", columns=["order_id", "product_id", "quantity", "unit_price"])
-        conn.commit()
+                yield (order_id, product_id, quantity, unit_price)
+    
+    copy_rows(conn, "order_items", ["order_id", "product_id", "quantity", "unit_price"], row_generator())
+    conn.commit()
 
 def load_order_coupons(conn: psycopg.Connection, order_count: int) -> None:
     log_progress("Loading order coupons...")
@@ -438,24 +376,17 @@ def load_order_coupons(conn: psycopg.Connection, order_count: int) -> None:
         order_ids = [row[0] for row in cur.fetchall()]
         cur.execute("SELECT code FROM coupons ORDER BY id")
         coupon_codes = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        row_count = 0
-        applied = datetime.now(datetime.now().astimezone().tzinfo)
-        
+    
+    applied = datetime.now(datetime.now().astimezone().tzinfo)
+    
+    def row_generator() -> Generator[Tuple[int, str, datetime], None, None]:
         for order_id in order_ids:
-            # ~10% of orders get coupons
             if random.random() < 0.10:
                 coupon_code = random.choice(coupon_codes)
-                buffer.write(f"{order_id}\t{coupon_code}\t{applied.isoformat()}\n")
-                row_count += 1
-                
-                if row_count % 1000000 == 0:
-                    log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "order_coupons", columns=["order_id", "coupon_code", "applied_at"])
-        conn.commit()
+                yield (order_id, coupon_code, applied)
+    
+    copy_rows(conn, "order_coupons", ["order_id", "coupon_code", "applied_at"], row_generator())
+    conn.commit()
 
 def load_payments(conn: psycopg.Connection) -> None:
     log_progress("Loading payments...")
@@ -463,25 +394,18 @@ def load_payments(conn: psycopg.Connection) -> None:
     with conn.cursor() as cur:
         cur.execute("SELECT id FROM orders ORDER BY id")
         order_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        row_count = 0
-        methods = ["credit_card", "bank_transfer", "convenience_store", "digital_wallet"]
-        
+    
+    methods = ["credit_card", "bank_transfer", "convenience_store", "digital_wallet"]
+    
+    def row_generator() -> Generator[Tuple[int, str, int, datetime], None, None]:
         for order_id in order_ids:
             method = random.choice(methods)
             amount = random.randint(1000, 100000)
             paid = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=random.randint(0, 730))
-            
-            buffer.write(f"{order_id}\t{method}\t{amount}\t{paid.isoformat()}\n")
-            row_count += 1
-            
-            if row_count % 1000000 == 0:
-                log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "payments", columns=["order_id", "method", "amount", "paid_at"])
-        conn.commit()
+            yield (order_id, method, amount, paid)
+    
+    copy_rows(conn, "payments", ["order_id", "method", "amount", "paid_at"], row_generator())
+    conn.commit()
 
 def load_shipments(conn: psycopg.Connection) -> None:
     log_progress("Loading shipments...")
@@ -489,25 +413,18 @@ def load_shipments(conn: psycopg.Connection) -> None:
     with conn.cursor() as cur:
         cur.execute("SELECT id, ordered_at FROM orders ORDER BY id")
         orders = cur.fetchall()
-        
-        buffer = StringIO()
-        row_count = 0
-        carriers = ["Yamato", "Sagawa", "Japan Post", "Amazon Logistics"]
-        
+    
+    carriers = ["Yamato", "Sagawa", "Japan Post", "Amazon Logistics"]
+    
+    def row_generator() -> Generator[Tuple[int, str, datetime, datetime], None, None]:
         for order_id, ordered_at in orders:
             carrier = random.choice(carriers)
             shipped = ordered_at + timedelta(days=random.randint(1, 7))
             delivered = shipped + timedelta(days=random.randint(1, 14))
-            
-            buffer.write(f"{order_id}\t{carrier}\t{shipped.isoformat()}\t{delivered.isoformat()}\n")
-            row_count += 1
-            
-            if row_count % 1000000 == 0:
-                log_progress(f"  {row_count:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "shipments", columns=["order_id", "carrier", "shipped_at", "delivered_at"])
-        conn.commit()
+            yield (order_id, carrier, shipped, delivered)
+    
+    copy_rows(conn, "shipments", ["order_id", "carrier", "shipped_at", "delivered_at"], row_generator())
+    conn.commit()
 
 def load_reviews(conn: psycopg.Connection, count: int, pool: SeedPool) -> None:
     log_progress(f"Loading {count:,} reviews...")
@@ -517,25 +434,20 @@ def load_reviews(conn: psycopg.Connection, count: int, pool: SeedPool) -> None:
         product_ids = [row[0] for row in cur.fetchall()]
         cur.execute("SELECT id FROM customers ORDER BY id")
         customer_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
-        
-        for i in range(count):
+    
+    base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
+    
+    def row_generator() -> Generator[Tuple[int, int, int, str, datetime], None, None]:
+        for _ in range(count):
             product_id = random.choice(product_ids)
             customer_id = random.choice(customer_ids)
             rating = random.randint(1, 5)
             body = random.choice(pool.review_patterns)
             created = base_time + timedelta(days=random.randint(0, 730))
-            
-            buffer.write(f"{product_id}\t{customer_id}\t{rating}\t{body}\t{created.isoformat()}\n")
-            
-            if (i + 1) % 1000000 == 0:
-                log_progress(f"  {i + 1:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "reviews", columns=["product_id", "customer_id", "rating", "body", "created_at"])
-        conn.commit()
+            yield (product_id, customer_id, rating, body, created)
+    
+    copy_rows(conn, "reviews", ["product_id", "customer_id", "rating", "body", "created_at"], row_generator())
+    conn.commit()
 
 def load_review_comments(conn: psycopg.Connection, count: int, pool: SeedPool) -> None:
     log_progress(f"Loading {count:,} review comments...")
@@ -545,24 +457,20 @@ def load_review_comments(conn: psycopg.Connection, count: int, pool: SeedPool) -
         review_ids = [row[0] for row in cur.fetchall()]
         cur.execute("SELECT id FROM customers ORDER BY id")
         customer_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
-        
+    
+    base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
+    
+    def row_generator() -> Generator[Tuple[int, int, str, datetime], None, None]:
         for review_id in review_ids:
-            # 0-3 comments per review
             comment_count = random.randint(0, 3)
             for _ in range(comment_count):
                 customer_id = random.choice(customer_ids)
                 body = random.choice(pool.review_patterns)
                 created = base_time + timedelta(days=random.randint(0, 730))
-                
-                buffer.write(f"{review_id}\t{customer_id}\t{body}\t{created.isoformat()}\n")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "review_comments", columns=["review_id", "customer_id", "body", "created_at"])
-        conn.commit()
-        log_progress("  review comments loaded")
+                yield (review_id, customer_id, body, created)
+    
+    copy_rows(conn, "review_comments", ["review_id", "customer_id", "body", "created_at"], row_generator())
+    conn.commit()
 
 def load_access_logs(conn: psycopg.Connection, count: int, pool: SeedPool) -> None:
     log_progress(f"Loading {count:,} access logs...")
@@ -572,31 +480,26 @@ def load_access_logs(conn: psycopg.Connection, count: int, pool: SeedPool) -> No
         customer_ids = [row[0] for row in cur.fetchall()]
         cur.execute("SELECT id FROM products ORDER BY id")
         product_ids = [row[0] for row in cur.fetchall()]
-        
-        buffer = StringIO()
-        base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
-        devices = ["mobile", "desktop", "tablet"]
-        paths = ["/", "/products", "/orders", "/cart", "/account"]
-        
-        for i in range(count):
+    
+    base_time = datetime.now(datetime.now().astimezone().tzinfo) - timedelta(days=730)
+    devices = ["mobile", "desktop", "tablet"]
+    paths = ["/", "/products", "/orders", "/cart", "/account"]
+    
+    def row_generator() -> Generator[Tuple[Optional[int], Optional[int], datetime, str, str, Jsonb], None, None]:
+        for _ in range(count):
             customer_id = random.choice(customer_ids) if random.random() < 0.7 else None
             product_id = random.choice(product_ids) if random.random() < 0.5 else None
             occurred = base_time + timedelta(days=random.randint(0, 730), seconds=random.randint(0, 86400))
             path = random.choice(paths)
             user_agent = f"Mozilla {random.randint(1, 100)}"
-            metadata = {
+            metadata = Jsonb({
                 "device": random.choice(devices),
                 "referrer": random.choice(["google", "direct", "social"])
-            }
-            
-            buffer.write(f"{customer_id or '\\N'}\t{product_id or '\\N'}\t{occurred.isoformat()}\t{path}\t{user_agent}\t{str(metadata).replace(chr(39), '\"')}\n")
-            
-            if (i + 1) % 1000000 == 0:
-                log_progress(f"  {i + 1:,} rows")
-        
-        buffer.seek(0)
-        cur.copy_from(buffer, "access_logs", columns=["customer_id", "product_id", "occurred_at", "path", "user_agent", "metadata"])
-        conn.commit()
+            })
+            yield (customer_id, product_id, occurred, path, user_agent, metadata)
+    
+    copy_rows(conn, "access_logs", ["customer_id", "product_id", "occurred_at", "path", "user_agent", "metadata"], row_generator())
+    conn.commit()
 
 def main() -> None:
     args = parse_args()
@@ -626,7 +529,7 @@ def main() -> None:
         if "product_images" in tables:
             load_product_images(conn, scales["products"])
         if "tags" in tables:
-            load_tags(conn, pool)
+            load_tags(conn)
         if "product_tags" in tables:
             load_product_tags(conn, scales["products"])
         if "warehouses" in tables:
