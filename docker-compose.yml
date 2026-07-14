@@ -1,0 +1,30 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: ectuning
+    ports:
+      - "5455:5432"
+    volumes:
+      - ectuning_data:/var/lib/postgresql/data
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=128MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "track_io_timing=on"
+      - "-c"
+      - "effective_cache_size=1GB"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d ectuning"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ectuning_data:
