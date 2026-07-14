@@ -1,4 +1,4 @@
-.PHONY: up down schema load psql clean logs
+.PHONY: up down schema load psql clean logs scenario hotrow
 
 DSN ?= postgresql://lab:lab@localhost:5455/ectuning
 SCALE ?= 1000000
@@ -27,3 +27,9 @@ clean: down
 
 logs:
 	docker compose logs -f postgres
+
+scenario:
+	@python3 bench/run_scenario.py --dsn $(DSN) --scenario $(N)
+
+hotrow:
+	@bash bench/run_hotrow_bench.sh
