@@ -1,0 +1,27 @@
+                                                                          QUERY PLAN                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join  (cost=0.43..1418389.55 rows=300000 width=35) (actual time=60.123..1494.001 rows=300000.00 loops=1)
+   Buffers: shared hit=952686 read=251170 written=10
+   I/O Timings: shared read=779.093 write=0.194
+   ->  Seq Scan on customers c  (cost=0.00..6856.00 rows=300000 width=21) (actual time=0.597..20.976 rows=300000.00 loops=1)
+         Buffers: shared read=3856
+         I/O Timings: shared read=1.280
+   ->  Limit  (cost=0.43..4.69 rows=1 width=22) (actual time=0.004..0.004 rows=1.00 loops=300000)
+         Buffers: shared hit=952686 read=247314 written=10
+         I/O Timings: shared read=777.813 write=0.194
+         ->  Index Scan using idx_orders_customer_orderedat on orders o  (cost=0.43..72.73 rows=17 width=22) (actual time=0.004..0.004 rows=1.00 loops=300000)
+               Index Cond: (customer_id = c.id)
+               Index Searches: 300000
+               Buffers: shared hit=952686 read=247314 written=10
+               I/O Timings: shared read=777.813 write=0.194
+ Planning:
+   Buffers: shared hit=234 read=27
+   I/O Timings: shared read=1.130
+ Planning Time: 3.026 ms
+ JIT:
+   Functions: 8
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.406 ms (Deform 0.133 ms), Inlining 30.573 ms, Optimization 16.586 ms, Emission 12.269 ms, Total 59.834 ms
+ Execution Time: 1521.087 ms
+(23 rows)
+

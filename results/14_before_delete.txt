@@ -1,0 +1,20 @@
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Delete on access_logs  (cost=0.00..553120.00 rows=0 width=0) (actual time=4114.729..4114.730 rows=0.00 loops=1)
+   Buffers: shared hit=721477 read=303130 dirtied=241938 written=228749
+   I/O Timings: shared read=28.034 write=903.498
+   ->  Seq Scan on access_logs  (cost=0.00..553120.00 rows=486646 width=6) (actual time=44.212..1993.860 rows=479559.00 loops=1)
+         Filter: (occurred_at < '2024-08-01 00:00:00+00'::timestamp with time zone)
+         Rows Removed by Filter: 19520441
+         Buffers: shared read=303120 written=228742
+         I/O Timings: shared read=27.665 write=903.469
+ Planning:
+   Buffers: shared hit=90
+ Planning Time: 0.552 ms
+ JIT:
+   Functions: 3
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.162 ms (Deform 0.042 ms), Inlining 31.666 ms, Optimization 5.601 ms, Emission 6.844 ms, Total 44.272 ms
+ Execution Time: 4131.070 ms
+(16 rows)
+

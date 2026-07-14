@@ -1,0 +1,22 @@
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=1000.00..428686.67 rows=204000 width=8) (actual time=4.476..2337.770 rows=199845.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=376 read=302744
+   I/O Timings: shared read=7.748
+   ->  Parallel Seq Scan on access_logs  (cost=0.00..407286.67 rows=85000 width=8) (actual time=3.717..2311.910 rows=66615.00 loops=3)
+         Filter: (user_agent ~~* '%Mozilla 42%'::text)
+         Rows Removed by Filter: 6600052
+         Buffers: shared hit=376 read=302744
+         I/O Timings: shared read=7.748
+ Planning:
+   Buffers: shared hit=54
+ Planning Time: 0.389 ms
+ JIT:
+   Functions: 12
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 0.963 ms (Deform 0.341 ms), Inlining 0.000 ms, Optimization 0.799 ms, Emission 9.820 ms, Total 11.582 ms
+ Execution Time: 2358.885 ms
+(18 rows)
+

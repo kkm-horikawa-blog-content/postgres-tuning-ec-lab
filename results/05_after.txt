@@ -1,0 +1,17 @@
+                                                                        QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.43..120.39 rows=50 width=30) (actual time=0.052..0.437 rows=50.00 loops=1)
+   Buffers: shared hit=2 read=51
+   I/O Timings: shared read=0.372
+   ->  Index Scan using idx_orders_status_pref_orderedat on orders  (cost=0.43..13598.63 rows=5668 width=30) (actual time=0.051..0.433 rows=50.00 loops=1)
+         Index Cond: (((status)::text = 'pending'::text) AND ((shipping_prefecture)::text = '東京都'::text))
+         Index Searches: 1
+         Buffers: shared hit=2 read=51
+         I/O Timings: shared read=0.372
+ Planning:
+   Buffers: shared hit=148 read=1
+   I/O Timings: shared read=0.027
+ Planning Time: 0.880 ms
+ Execution Time: 0.465 ms
+(13 rows)
+

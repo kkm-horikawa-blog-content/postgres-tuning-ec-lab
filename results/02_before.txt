@@ -1,0 +1,27 @@
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=1000.43..22213.81 rows=4483 width=30) (actual time=0.757..65.477 rows=5036.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=11398 read=12460
+   I/O Timings: shared read=121.515
+   ->  Nested Loop  (cost=0.43..20765.51 rows=1868 width=30) (actual time=0.257..54.709 rows=1678.67 loops=3)
+         Buffers: shared hit=11398 read=12460
+         I/O Timings: shared read=121.515
+         ->  Parallel Seq Scan on order_coupons oc  (cost=0.00..6315.97 rows=1868 width=16) (actual time=0.152..9.291 rows=1678.67 loops=3)
+               Filter: ((coupon_code)::text = 'COUPON00001'::text)
+               Rows Removed by Filter: 164975
+               Buffers: shared read=3712
+               I/O Timings: shared read=0.614
+         ->  Index Scan using orders_pkey on orders o  (cost=0.43..7.74 rows=1 width=22) (actual time=0.027..0.027 rows=1.00 loops=5036)
+               Index Cond: (id = oc.order_id)
+               Index Searches: 5036
+               Buffers: shared hit=11398 read=8748
+               I/O Timings: shared read=120.902
+ Planning:
+   Buffers: shared hit=231 read=7
+   I/O Timings: shared read=1.049
+ Planning Time: 3.801 ms
+ Execution Time: 65.702 ms
+(23 rows)
+

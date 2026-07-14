@@ -1,0 +1,29 @@
+                                                                     QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=410604.94..410604.95 rows=1 width=8) (actual time=1180.441..1186.872 rows=1.00 loops=1)
+   Buffers: shared read=303120
+   I/O Timings: shared read=15.633
+   ->  Gather  (cost=410604.72..410604.93 rows=2 width=8) (actual time=1180.431..1186.862 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared read=303120
+         I/O Timings: shared read=15.633
+         ->  Partial Aggregate  (cost=409604.72..409604.73 rows=1 width=8) (actual time=1165.213..1165.214 rows=1.00 loops=3)
+               Buffers: shared read=303120
+               I/O Timings: shared read=15.633
+               ->  Parallel Seq Scan on access_logs  (cost=0.00..407286.67 rows=927222 width=0) (actual time=4.603..1134.944 rows=741411.00 loops=3)
+                     Filter: (metadata @> '{"device": "mobile", "referrer": "social"}'::jsonb)
+                     Rows Removed by Filter: 5925256
+                     Buffers: shared read=303120
+                     I/O Timings: shared read=15.633
+ Planning:
+   Buffers: shared hit=71 read=6
+   I/O Timings: shared read=0.655
+ Planning Time: 1.190 ms
+ JIT:
+   Functions: 14
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 1.178 ms (Deform 0.319 ms), Inlining 0.000 ms, Optimization 0.807 ms, Emission 12.621 ms, Total 14.606 ms
+ Execution Time: 1200.566 ms
+(25 rows)
+

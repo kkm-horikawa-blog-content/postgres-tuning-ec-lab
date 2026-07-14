@@ -1,0 +1,14 @@
+                                                  QUERY PLAN                                                   
+---------------------------------------------------------------------------------------------------------------
+ Seq Scan on products  (cost=0.00..1785.00 rows=2128 width=94) (actual time=0.272..7.789 rows=2126.00 loops=1)
+   Filter: (attributes @> '{"size": "M", "color": "赤"}'::jsonb)
+   Rows Removed by Filter: 47874
+   Buffers: shared read=1160
+   I/O Timings: shared read=0.514
+ Planning:
+   Buffers: shared hit=82 read=29
+   I/O Timings: shared read=1.248
+ Planning Time: 2.299 ms
+ Execution Time: 7.923 ms
+(10 rows)
+

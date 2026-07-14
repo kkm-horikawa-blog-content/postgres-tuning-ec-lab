@@ -1,0 +1,16 @@
+                                                                         QUERY PLAN                                                                         
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..330.62 rows=100 width=30) (actual time=0.079..0.634 rows=100.00 loops=1)
+   Buffers: shared hit=25 read=77
+   I/O Timings: shared read=0.387
+   ->  Index Scan using idx_orders_cancelled_orderedat on orders  (cost=0.29..169019.72 rows=51167 width=30) (actual time=0.078..0.626 rows=100.00 loops=1)
+         Index Searches: 1
+         Buffers: shared hit=25 read=77
+         I/O Timings: shared read=0.387
+ Planning:
+   Buffers: shared hit=158 read=23
+   I/O Timings: shared read=0.984
+ Planning Time: 2.131 ms
+ Execution Time: 0.668 ms
+(12 rows)
+

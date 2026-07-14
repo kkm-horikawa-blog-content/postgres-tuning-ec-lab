@@ -14,7 +14,7 @@ down:
 	docker compose down
 
 schema: up
-	docker compose exec -T postgres psql -U lab -d ectuning -f /sql/schema.sql
+	docker compose exec -T postgres psql -U lab -d ectuning < sql/schema.sql
 
 load:
 	@cd loader && python3 -m venv .venv && . .venv/bin/activate && pip install -q -r requirements.txt && python3 load.py --dsn "$(DSN)" --scale $(SCALE)

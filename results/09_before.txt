@@ -1,0 +1,50 @@
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Seq Scan on customers c  (cost=0.00..43192405.24 rows=300000 width=45) (actual time=73.555..31871.437 rows=300000.00 loops=1)
+   Buffers: shared hit=8227314 read=3575109
+   I/O Timings: shared read=18294.946
+   SubPlan 1
+     ->  Limit  (cost=71.97..71.98 rows=1 width=16) (actual time=0.096..0.096 rows=1.00 loops=300000)
+           Buffers: shared hit=2328032 read=3571253
+           I/O Timings: shared read=18293.337
+           ->  Sort  (cost=71.97..72.02 rows=17 width=16) (actual time=0.095..0.095 rows=1.00 loops=300000)
+                 Sort Key: o.ordered_at DESC
+                 Sort Method: top-N heapsort  Memory: 25kB
+                 Buffers: shared hit=2328032 read=3571253
+                 I/O Timings: shared read=18293.337
+                 ->  Bitmap Heap Scan on orders o  (cost=4.56..71.89 rows=17 width=16) (actual time=0.016..0.093 rows=16.67 loops=300000)
+                       Recheck Cond: (customer_id = c.id)
+                       Heap Blocks: exact=4999282
+                       Buffers: shared hit=2328029 read=3571253
+                       I/O Timings: shared read=18293.337
+                       ->  Bitmap Index Scan on idx_orders_customer_id  (cost=0.00..4.56 rows=17 width=0) (actual time=0.001..0.001 rows=16.67 loops=300000)
+                             Index Cond: (customer_id = c.id)
+                             Index Searches: 300000
+                             Buffers: shared hit=894871 read=5129
+                             I/O Timings: shared read=48.615
+   SubPlan 2
+     ->  Limit  (cost=71.97..71.98 rows=1 width=14) (actual time=0.010..0.010 rows=1.00 loops=300000)
+           Buffers: shared hit=5899282
+           ->  Sort  (cost=71.97..72.02 rows=17 width=14) (actual time=0.009..0.009 rows=1.00 loops=300000)
+                 Sort Key: o_1.ordered_at DESC
+                 Sort Method: top-N heapsort  Memory: 25kB
+                 Buffers: shared hit=5899282
+                 ->  Bitmap Heap Scan on orders o_1  (cost=4.56..71.89 rows=17 width=14) (actual time=0.003..0.007 rows=16.67 loops=300000)
+                       Recheck Cond: (customer_id = c.id)
+                       Heap Blocks: exact=4999282
+                       Buffers: shared hit=5899282
+                       ->  Bitmap Index Scan on idx_orders_customer_id  (cost=0.00..4.56 rows=17 width=0) (actual time=0.002..0.002 rows=16.67 loops=300000)
+                             Index Cond: (customer_id = c.id)
+                             Index Searches: 300000
+                             Buffers: shared hit=900000
+ Planning:
+   Buffers: shared hit=165 read=13
+   I/O Timings: shared read=0.821
+ Planning Time: 1.996 ms
+ JIT:
+   Functions: 14
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.527 ms (Deform 0.220 ms), Inlining 34.232 ms, Optimization 17.041 ms, Emission 19.227 ms, Total 71.027 ms
+ Execution Time: 31906.226 ms
+(46 rows)
+

@@ -1,0 +1,27 @@
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=89037.09..89037.21 rows=50 width=30) (actual time=116.538..119.743 rows=50.00 loops=1)
+   Buffers: shared hit=849 read=55186
+   I/O Timings: shared read=2.774
+   ->  Sort  (cost=89037.09..89051.26 rows=5668 width=30) (actual time=116.537..119.737 rows=50.00 loops=1)
+         Sort Key: ordered_at DESC
+         Sort Method: top-N heapsort  Memory: 31kB
+         Buffers: shared hit=849 read=55186
+         I/O Timings: shared read=2.774
+         ->  Gather  (cost=1000.00..88848.80 rows=5668 width=30) (actual time=0.810..118.723 rows=5660.00 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=846 read=55186
+               I/O Timings: shared read=2.774
+               ->  Parallel Seq Scan on orders  (cost=0.00..87282.00 rows=2362 width=30) (actual time=0.443..111.921 rows=1886.67 loops=3)
+                     Filter: (((status)::text = 'pending'::text) AND ((shipping_prefecture)::text = '東京都'::text))
+                     Rows Removed by Filter: 1664780
+                     Buffers: shared hit=846 read=55186
+                     I/O Timings: shared read=2.774
+ Planning:
+   Buffers: shared hit=111 read=2
+   I/O Timings: shared read=0.026
+ Planning Time: 0.706 ms
+ Execution Time: 119.786 ms
+(23 rows)
+

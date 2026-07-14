@@ -1,0 +1,11 @@
+シナリオ13 BEFORE: 単一行(ホットロー)の在庫引当。同時実行数を上げてもTPSが頭打ちになり、レイテンシは線形に悪化する。
+
+UPDATE inventories SET stock = stock - 1 WHERE product_id = 1 AND stock > 0;
+
+concurrency=1  : tps=1529.94  latency avg=0.653 ms
+concurrency=8  : tps=4455.26  latency avg=1.795 ms
+concurrency=32 : tps=3303.87  latency avg=9.676 ms
+concurrency=64 : tps=3295.77  latency avg=19.381 ms
+
+8→32→64に同時実行数を上げてもTPSはほぼ横ばい(むしろ微減)、レイテンシは同時実行数にほぼ比例して悪化。
+単一行への行ロックが直列化のボトルネックになっている。

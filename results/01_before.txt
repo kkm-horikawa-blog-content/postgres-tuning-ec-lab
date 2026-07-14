@@ -1,0 +1,45 @@
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=83344.82..294258.86 rows=51 width=34) (actual time=161.922..639.486 rows=44.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=857 read=180189
+   I/O Timings: shared read=28.209
+   ->  Parallel Hash Join  (cost=82344.82..293253.76 rows=21 width=34) (actual time=150.667..618.808 rows=14.67 loops=3)
+         Hash Cond: (oi.order_id = o.id)
+         Buffers: shared hit=857 read=180189
+         I/O Timings: shared read=28.209
+         ->  Parallel Seq Scan on order_items oi  (cost=0.00..187479.17 rows=6247917 width=26) (actual time=0.276..218.789 rows=4998026.00 loops=3)
+               Buffers: shared read=125000
+               I/O Timings: shared read=24.849
+         ->  Parallel Hash  (cost=82344.73..82344.73 rows=7 width=16) (actual time=137.593..137.596 rows=3.67 loops=3)
+               Buckets: 1024  Batches: 1  Memory Usage: 104kB
+               Buffers: shared hit=857 read=55189
+               I/O Timings: shared read=3.360
+               ->  Hash Join  (cost=8.45..82344.73 rows=7 width=16) (actual time=17.415..137.549 rows=3.67 loops=3)
+                     Hash Cond: (o.customer_id = c.id)
+                     Buffers: shared hit=857 read=55189
+                     I/O Timings: shared read=3.360
+                     ->  Parallel Seq Scan on orders o  (cost=0.00..76867.01 rows=2083501 width=24) (actual time=0.070..59.676 rows=1666666.67 loops=3)
+                           Buffers: shared hit=846 read=55186
+                           I/O Timings: shared read=2.868
+                     ->  Hash  (cost=8.44..8.44 rows=1 width=8) (actual time=8.801..8.802 rows=1.00 loops=3)
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           Buffers: shared hit=11 read=3
+                           I/O Timings: shared read=0.492
+                           ->  Index Scan using customers_email_key on customers c  (cost=0.42..8.44 rows=1 width=8) (actual time=8.785..8.789 rows=1.00 loops=3)
+                                 Index Cond: ((email)::text = 'user00149999@example.com'::text)
+                                 Index Searches: 3
+                                 Buffers: shared hit=11 read=3
+                                 I/O Timings: shared read=0.492
+ Planning:
+   Buffers: shared hit=262 read=6
+   I/O Timings: shared read=1.653
+ Planning Time: 4.339 ms
+ JIT:
+   Functions: 63
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 2.618 ms (Deform 1.214 ms), Inlining 0.000 ms, Optimization 1.218 ms, Emission 24.711 ms, Total 28.547 ms
+ Execution Time: 655.366 ms
+(41 rows)
+

@@ -1,0 +1,10 @@
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Seq Scan on mv_prefecture_category_sales  (cost=0.00..18.08 rows=208 width=586) (actual time=0.012..0.076 rows=1575.00 loops=1)
+   Buffers: shared hit=16
+ Planning:
+   Buffers: shared hit=32
+ Planning Time: 0.235 ms
+ Execution Time: 0.124 ms
+(6 rows)
+

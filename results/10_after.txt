@@ -1,0 +1,44 @@
+                                                                                 QUERY PLAN                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=142723.64..373938.05 rows=273393 width=20) (actual time=218.228..805.746 rows=271900.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=10 read=225549 written=323
+   I/O Timings: shared read=100.278 write=8.176
+   ->  Parallel Hash Join  (cost=141723.64..345598.75 rows=113914 width=20) (actual time=203.130..770.498 rows=90633.33 loops=3)
+         Hash Cond: (oi.order_id = o.id)
+         Buffers: shared hit=10 read=225549 written=323
+         I/O Timings: shared read=100.278 write=8.176
+         ->  Parallel Seq Scan on order_items oi  (cost=0.00..187475.33 rows=6247532 width=20) (actual time=0.137..192.645 rows=4998026.00 loops=3)
+               Buffers: shared read=125000
+               I/O Timings: shared read=5.567
+         ->  Parallel Hash  (cost=141240.31..141240.31 rows=38667 width=8) (actual time=202.473..202.474 rows=30151.00 loops=3)
+               Buckets: 131072  Batches: 1  Memory Usage: 4608kB
+               Buffers: shared hit=10 read=100549 written=323
+               I/O Timings: shared read=94.711 write=8.176
+               ->  Parallel Bitmap Heap Scan on orders o  (cost=1847.34..141240.31 rows=38667 width=8) (actual time=76.727..194.017 rows=30151.00 loops=3)
+                     Recheck Cond: ((shipping_prefecture)::text = '東京都'::text)
+                     Rows Removed by Index Recheck: 891115
+                     Filter: ((customer_prefecture)::text = '東京都'::text)
+                     Rows Removed by Filter: 7301
+                     Heap Blocks: exact=11844 lossy=22701
+                     Buffers: shared hit=10 read=100549 written=323
+                     I/O Timings: shared read=94.711 write=8.176
+                     Worker 0:  Heap Blocks: exact=10846 lossy=21159
+                     Worker 1:  Heap Blocks: exact=11444 lossy=22283
+                     ->  Bitmap Index Scan on idx_orders_status_pref_orderedat  (cost=0.00..1824.14 rows=113329 width=0) (actual time=22.690..22.690 rows=224712.00 loops=1)
+                           Index Cond: ((shipping_prefecture)::text = '東京都'::text)
+                           Index Searches: 9
+                           Buffers: shared hit=10 read=272
+                           I/O Timings: shared read=2.922
+ Planning:
+   Buffers: shared hit=280 read=24
+   I/O Timings: shared read=2.271
+ Planning Time: 4.205 ms
+ JIT:
+   Functions: 45
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 2.475 ms (Deform 1.047 ms), Inlining 0.000 ms, Optimization 1.839 ms, Emission 27.652 ms, Total 31.966 ms
+ Execution Time: 829.040 ms
+(40 rows)
+

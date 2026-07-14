@@ -1,0 +1,18 @@
+シナリオ13 AFTER: 在庫を16バケットに分割し、FOR UPDATE SKIP LOCKEDでロックされていないバケットを拾う。
+
+WITH bucket AS (
+  SELECT id FROM inventories
+  WHERE product_id = 1 AND stock > 0
+  ORDER BY random()
+  LIMIT 1
+  FOR UPDATE SKIP LOCKED
+)
+UPDATE inventories SET stock = stock - 1 WHERE id = (SELECT id FROM bucket);
+
+concurrency=1  : tps=1211.60  latency avg=0.825 ms
+concurrency=8  : tps=5362.94  latency avg=1.491 ms
+concurrency=32 : tps=6628.56  latency avg=4.801 ms
+concurrency=64 : tps=7293.11  latency avg=8.738 ms
+
+同時実行数を上げるほどTPSが伸び続け、concurrency=64時点でBeforeの約2.2倍のTPS・レイテンシは半分以下。
+ロックの取り合いを16行に分散させたことで、同時実行数のスケールに対する耐性が改善した。

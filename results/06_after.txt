@@ -1,0 +1,24 @@
+SET
+                                                                        QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on access_logs  (cost=6324.47..294482.89 rows=204000 width=8) (actual time=920.359..1315.546 rows=199845.00 loops=1)
+   Recheck Cond: (user_agent ~~* '%Mozilla 42%'::text)
+   Heap Blocks: exact=146507
+   Buffers: shared hit=31436 read=162689
+   I/O Timings: shared read=100.737
+   ->  Bitmap Index Scan on idx_access_logs_useragent_trgm  (cost=0.00..6273.47 rows=204000 width=0) (actual time=897.253..897.254 rows=199845.00 loops=1)
+         Index Cond: (user_agent ~~* '%Mozilla 42%'::text)
+         Index Searches: 1
+         Buffers: shared hit=31436 read=16182
+         I/O Timings: shared read=89.722
+ Planning:
+   Buffers: shared hit=58 read=26
+   I/O Timings: shared read=0.172
+ Planning Time: 0.949 ms
+ JIT:
+   Functions: 4
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 0.237 ms (Deform 0.124 ms), Inlining 0.000 ms, Optimization 0.310 ms, Emission 3.478 ms, Total 4.025 ms
+ Execution Time: 1339.490 ms
+(19 rows)
+

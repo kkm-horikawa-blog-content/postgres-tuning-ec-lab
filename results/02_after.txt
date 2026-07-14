@@ -1,0 +1,32 @@
+                                                                     QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=1051.60..25834.56 rows=4483 width=30) (actual time=1.438..27.487 rows=5036.00 loops=1)
+   Workers Planned: 1
+   Workers Launched: 1
+   Buffers: shared hit=22915 read=7
+   I/O Timings: shared read=0.046
+   ->  Nested Loop  (cost=51.60..24386.26 rows=2637 width=30) (actual time=0.670..14.908 rows=2518.00 loops=2)
+         Buffers: shared hit=22915 read=7
+         I/O Timings: shared read=0.046
+         ->  Parallel Bitmap Heap Scan on order_coupons oc  (cost=51.17..3988.27 rows=2637 width=16) (actual time=0.630..3.313 rows=2518.00 loops=2)
+               Recheck Cond: ((coupon_code)::text = 'COUPON00001'::text)
+               Heap Blocks: exact=1713
+               Buffers: shared hit=2770 read=7
+               I/O Timings: shared read=0.046
+               Worker 0:  Heap Blocks: exact=1037
+               ->  Bitmap Index Scan on idx_order_coupons_code  (cost=0.00..50.05 rows=4483 width=0) (actual time=0.798..0.798 rows=5036.00 loops=1)
+                     Index Cond: ((coupon_code)::text = 'COUPON00001'::text)
+                     Index Searches: 1
+                     Buffers: shared read=7
+                     I/O Timings: shared read=0.046
+         ->  Index Scan using orders_pkey on orders o  (cost=0.43..7.74 rows=1 width=22) (actual time=0.004..0.004 rows=1.00 loops=5036)
+               Index Cond: (id = oc.order_id)
+               Index Searches: 5036
+               Buffers: shared hit=20145
+ Planning:
+   Buffers: shared hit=252 read=1
+   I/O Timings: shared read=0.026
+ Planning Time: 3.143 ms
+ Execution Time: 27.810 ms
+(28 rows)
+

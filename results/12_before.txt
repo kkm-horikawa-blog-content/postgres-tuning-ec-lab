@@ -1,0 +1,27 @@
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=97041.10..97041.35 rows=100 width=30) (actual time=175.252..175.261 rows=100.00 loops=1)
+   Buffers: shared hit=3 read=34691 written=9152
+   I/O Timings: shared read=56.182 write=28.034
+   ->  Sort  (cost=97041.10..97171.31 rows=52084 width=30) (actual time=175.251..175.255 rows=100.00 loops=1)
+         Sort Key: ordered_at DESC
+         Sort Method: top-N heapsort  Memory: 37kB
+         Buffers: shared hit=3 read=34691 written=9152
+         I/O Timings: shared read=56.182 write=28.034
+         ->  Bitmap Heap Scan on orders  (cost=856.08..95050.48 rows=52084 width=30) (actual time=10.237..169.961 rows=49960.00 loops=1)
+               Recheck Cond: ((status)::text = 'cancelled'::text)
+               Heap Blocks: exact=34299
+               Buffers: shared read=34691 written=9152
+               I/O Timings: shared read=56.182 write=28.034
+               ->  Bitmap Index Scan on idx_orders_status_pref_orderedat  (cost=0.00..843.06 rows=52084 width=0) (actual time=6.689..6.689 rows=49960.00 loops=1)
+                     Index Cond: ((status)::text = 'cancelled'::text)
+                     Index Searches: 1
+                     Buffers: shared read=392
+                     I/O Timings: shared read=1.560
+ Planning:
+   Buffers: shared hit=153 read=22 dirtied=2
+   I/O Timings: shared read=1.605
+ Planning Time: 2.499 ms
+ Execution Time: 175.609 ms
+(23 rows)
+

@@ -1,0 +1,107 @@
+                                                                                                QUERY PLAN                                                                                                 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=845042.77..845682.71 rows=2025 width=57) (actual time=7023.931..7254.591 rows=1575.00 loops=1)
+   Group Key: c.prefecture, pc.name
+   Buffers: shared hit=56 read=279403, temp read=203487 written=204856
+   I/O Timings: shared read=74.007, temp read=455.900 write=1166.752
+   ->  Gather Merge  (cost=845042.77..845608.79 rows=4860 width=57) (actual time=7023.916..7253.128 rows=4725.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=56 read=279403, temp read=203487 written=204856
+         I/O Timings: shared read=74.007, temp read=455.900 write=1166.752
+         ->  Sort  (cost=844042.74..844047.81 rows=2025 width=57) (actual time=7004.940..7005.097 rows=1575.00 loops=3)
+               Sort Key: c.prefecture, pc.name
+               Sort Method: quicksort  Memory: 221kB
+               Buffers: shared hit=56 read=279403, temp read=203487 written=204856
+               I/O Timings: shared read=74.007, temp read=455.900 write=1166.752
+               Worker 0:  Sort Method: quicksort  Memory: 221kB
+               Worker 1:  Sort Method: quicksort  Memory: 221kB
+               ->  Partial HashAggregate  (cost=843906.22..843931.53 rows=2025 width=57) (actual time=7003.397..7003.784 rows=1575.00 loops=3)
+                     Group Key: c.prefecture, pc.name
+                     Batches: 1  Memory Usage: 721kB
+                     Buffers: shared hit=40 read=279403, temp read=203487 written=204856
+                     I/O Timings: shared read=74.007, temp read=455.900 write=1166.752
+                     Worker 0:  Batches: 1  Memory Usage: 721kB
+                     Worker 1:  Batches: 1  Memory Usage: 721kB
+                     ->  Hash Join  (cost=400353.48..773545.43 rows=5628863 width=35) (actual time=3747.416..5858.478 rows=4498226.00 loops=3)
+                           Hash Cond: (p.category_id = pc.id)
+                           Buffers: shared hit=40 read=279403, temp read=203487 written=204856
+                           I/O Timings: shared read=74.007, temp read=455.900 write=1166.752
+                           ->  Parallel Hash Join  (cost=400351.47..757376.07 rows=5628863 width=28) (actual time=3451.031..5149.644 rows=4498226.00 loops=3)
+                                 Hash Cond: (oi.product_id = p.id)
+                                 Buffers: shared hit=38 read=279402, temp read=203487 written=204856
+                                 I/O Timings: shared read=73.840, temp read=455.900 write=1166.752
+                                 ->  Parallel Hash Join  (cost=398529.70..740777.28 rows=5628863 width=28) (actual time=3445.103..4386.916 rows=4498226.00 loops=3)
+                                       Hash Cond: (oi.order_id = o.id)
+                                       Buffers: shared hit=38 read=278242, temp read=203487 written=204856
+                                       I/O Timings: shared read=71.567, temp read=455.900 write=1166.752
+                                       ->  Parallel Seq Scan on order_items oi  (cost=0.00..187475.33 rows=6247532 width=26) (actual time=1.196..279.561 rows=4998026.00 loops=3)
+                                             Buffers: shared read=125000
+                                             I/O Timings: shared read=24.083
+                                       ->  Parallel Hash  (cost=360401.84..360401.84 rows=1877029 width=34) (actual time=2502.292..2502.387 rows=1499848.00 loops=3)
+                                             Buckets: 131072  Batches: 64  Memory Usage: 6016kB
+                                             Buffers: shared hit=38 read=153242, temp read=75684 written=109288
+                                             I/O Timings: shared read=47.485, temp read=224.641 write=614.946
+                                             ->  Parallel Hash Join  (cost=221887.27..360401.84 rows=1877029 width=34) (actual time=1510.578..2323.462 rows=1499848.00 loops=3)
+                                                   Hash Cond: (o.customer_id = c.id)
+                                                   Buffers: shared hit=38 read=153242, temp read=75684 written=76596
+                                                   I/O Timings: shared read=47.485, temp read=224.641 write=453.122
+                                                   ->  Parallel Hash Join  (cost=215218.77..348806.07 rows=1877029 width=32) (actual time=1473.539..1861.024 rows=1499848.00 loops=3)
+                                                         Hash Cond: (pay.order_id = o.id)
+                                                         Buffers: shared hit=38 read=149386, temp read=75684 written=76596
+                                                         I/O Timings: shared read=44.971, temp read=224.641 write=453.122
+                                                         ->  Parallel Hash Join  (cost=100516.43..199123.04 rows=2083308 width=16) (actual time=635.126..956.015 rows=1666666.67 loops=3)
+                                                               Hash Cond: (pay.order_id = s.order_id)
+                                                               Buffers: shared read=93392, temp read=34114 written=34760
+                                                               I/O Timings: shared read=42.907, temp read=59.131 write=221.265
+                                                               ->  Parallel Seq Scan on payments pay  (cost=0.00..68721.75 rows=2083375 width=8) (actual time=0.321..114.877 rows=1666666.67 loops=3)
+                                                                     Buffers: shared read=47888
+                                                                     I/O Timings: shared read=4.209
+                                                               ->  Parallel Hash  (cost=66337.08..66337.08 rows=2083308 width=8) (actual time=327.311..327.312 rows=1666666.67 loops=3)
+                                                                     Buckets: 262144  Batches: 64  Memory Usage: 5184kB
+                                                                     Buffers: shared read=45504, temp written=17272
+                                                                     I/O Timings: shared read=38.697, temp write=112.192
+                                                                     ->  Parallel Seq Scan on shipments s  (cost=0.00..66337.08 rows=2083308 width=8) (actual time=0.238..133.649 rows=1666666.67 loops=3)
+                                                                           Buffers: shared read=45504
+                                                                           I/O Timings: shared read=38.697
+                                                         ->  Parallel Hash  (cost=82073.67..82073.67 rows=1877014 width=16) (actual time=348.745..348.746 rows=1499848.00 loops=3)
+                                                               Buckets: 262144  Batches: 64  Memory Usage: 5408kB
+                                                               Buffers: shared hit=38 read=55994, temp written=19728
+                                                               I/O Timings: shared read=2.064, temp write=122.893
+                                                               ->  Parallel Seq Scan on orders o  (cost=0.00..82073.67 rows=1877014 width=16) (actual time=0.101..151.509 rows=1499848.00 loops=3)
+                                                                     Filter: ((status)::text = 'completed'::text)
+                                                                     Rows Removed by Filter: 166819
+                                                                     Buffers: shared hit=38 read=55994
+                                                                     I/O Timings: shared read=2.064
+                                                   ->  Parallel Hash  (cost=5106.00..5106.00 rows=125000 width=18) (actual time=36.172..36.173 rows=100000.00 loops=3)
+                                                         Buckets: 524288  Batches: 1  Memory Usage: 20576kB
+                                                         Buffers: shared read=3856
+                                                         I/O Timings: shared read=2.514
+                                                         ->  Parallel Seq Scan on customers c  (cost=0.00..5106.00 rows=125000 width=18) (actual time=0.514..9.848 rows=100000.00 loops=3)
+                                                               Buffers: shared read=3856
+                                                               I/O Timings: shared read=2.514
+                                 ->  Parallel Hash  (cost=1454.12..1454.12 rows=29412 width=16) (actual time=5.724..5.724 rows=16666.67 loops=3)
+                                       Buckets: 65536  Batches: 1  Memory Usage: 2880kB
+                                       Buffers: shared read=1160
+                                       I/O Timings: shared read=2.273
+                                       ->  Parallel Seq Scan on products p  (cost=0.00..1454.12 rows=29412 width=16) (actual time=0.785..4.604 rows=25000.00 loops=2)
+                                             Buffers: shared read=1160
+                                             I/O Timings: shared read=2.273
+                           ->  Hash  (cost=1.45..1.45 rows=45 width=23) (actual time=296.357..296.358 rows=45.00 loops=3)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                                 Buffers: shared hit=2 read=1
+                                 I/O Timings: shared read=0.167
+                                 ->  Seq Scan on product_categories pc  (cost=0.00..1.45 rows=45 width=23) (actual time=296.325..296.330 rows=45.00 loops=3)
+                                       Buffers: shared hit=2 read=1
+                                       I/O Timings: shared read=0.167
+ Planning:
+   Buffers: shared hit=465 read=62
+   I/O Timings: shared read=5.638
+ Planning Time: 11.111 ms
+ JIT:
+   Functions: 180
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 7.928 ms (Deform 2.726 ms), Inlining 165.054 ms, Optimization 396.168 ms, Emission 328.244 ms, Total 897.394 ms
+ Execution Time: 7276.253 ms
+(103 rows)
+

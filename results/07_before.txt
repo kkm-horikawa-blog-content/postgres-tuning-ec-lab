@@ -1,0 +1,16 @@
+                                                                    QUERY PLAN                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=71260.88..71261.63 rows=20 width=28) (actual time=317.920..317.923 rows=20.00 loops=1)
+   Buffers: shared read=27088
+   I/O Timings: shared read=103.559
+   ->  Index Scan using reviews_pkey on reviews  (cost=0.43..75011.43 rows=2000000 width=28) (actual time=0.240..273.857 rows=1900020.00 loops=1)
+         Index Searches: 1
+         Buffers: shared read=27088
+         I/O Timings: shared read=103.559
+ Planning:
+   Buffers: shared hit=75 read=29
+   I/O Timings: shared read=0.609
+ Planning Time: 1.277 ms
+ Execution Time: 317.979 ms
+(12 rows)
+

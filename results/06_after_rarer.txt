@@ -1,0 +1,26 @@
+SET
+                                                                        QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on access_logs  (cost=6283.56..294951.98 rows=40365 width=8) (actual time=849.816..1252.042 rows=40155.00 loops=1)
+   Recheck Cond: (user_agent ~~* '%Mozilla 42%'::text)
+   Filter: ((path)::text ~~* '%cart%'::text)
+   Rows Removed by Filter: 159690
+   Heap Blocks: exact=146507
+   Buffers: shared hit=31436 read=162689
+   I/O Timings: shared read=79.865
+   ->  Bitmap Index Scan on idx_access_logs_useragent_trgm  (cost=0.00..6273.47 rows=204000 width=0) (actual time=827.722..827.723 rows=199845.00 loops=1)
+         Index Cond: (user_agent ~~* '%Mozilla 42%'::text)
+         Index Searches: 1
+         Buffers: shared hit=31436 read=16182
+         I/O Timings: shared read=71.349
+ Planning:
+   Buffers: shared hit=61 read=26
+   I/O Timings: shared read=0.178
+ Planning Time: 0.973 ms
+ JIT:
+   Functions: 6
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 0.335 ms (Deform 0.162 ms), Inlining 0.000 ms, Optimization 0.367 ms, Emission 3.780 ms, Total 4.482 ms
+ Execution Time: 1268.062 ms
+(21 rows)
+

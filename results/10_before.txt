@@ -1,0 +1,41 @@
+                                                                              QUERY PLAN                                                                               
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=2886.83..153503.46 rows=8325 width=20) (actual time=680.818..2372.259 rows=271900.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=218224 read=245682 dirtied=87007 written=94399
+   I/O Timings: shared read=2883.149 write=576.153
+   ->  Nested Loop  (cost=1886.83..151670.96 rows=3469 width=20) (actual time=663.152..2328.214 rows=90633.33 loops=3)
+         Buffers: shared hit=218224 read=245682 dirtied=87007 written=94399
+         I/O Timings: shared read=2883.149 write=576.153
+         ->  Parallel Bitmap Heap Scan on orders o  (cost=1886.40..141732.39 rows=1162 width=8) (actual time=662.604..1125.394 rows=30151.00 loops=3)
+               Recheck Cond: ((shipping_prefecture)::text = '東京都'::text)
+               Rows Removed by Index Recheck: 891115
+               Filter: ((customer_prefecture)::text = '東京都'::text)
+               Rows Removed by Filter: 7301
+               Heap Blocks: exact=11344 lossy=21935
+               Buffers: shared hit=326 read=100273 dirtied=87007 written=56169
+               I/O Timings: shared read=30.520 write=314.693
+               Worker 0:  Heap Blocks: exact=11407 lossy=21998
+               Worker 1:  Heap Blocks: exact=11383 lossy=22210
+               ->  Bitmap Index Scan on idx_orders_status_pref_orderedat  (cost=0.00..1885.70 rows=116206 width=0) (actual time=28.480..28.480 rows=224712.00 loops=1)
+                     Index Cond: ((shipping_prefecture)::text = '東京都'::text)
+                     Index Searches: 9
+                     Buffers: shared hit=131 read=151
+                     I/O Timings: shared read=1.632
+         ->  Index Scan using idx_order_items_order_id on order_items oi  (cost=0.43..8.42 rows=13 width=20) (actual time=0.038..0.039 rows=3.01 loops=90453)
+               Index Cond: (order_id = o.id)
+               Index Searches: 90453
+               Buffers: shared hit=217898 read=145409 written=38230
+               I/O Timings: shared read=2852.629 write=261.461
+ Planning:
+   Buffers: shared hit=270 read=24 dirtied=2
+   I/O Timings: shared read=4.140
+ Planning Time: 6.500 ms
+ JIT:
+   Functions: 30
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 2.626 ms (Deform 1.312 ms), Inlining 0.000 ms, Optimization 1.904 ms, Emission 38.933 ms, Total 43.464 ms
+ Execution Time: 2402.950 ms
+(37 rows)
+

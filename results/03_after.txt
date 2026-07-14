@@ -1,0 +1,5 @@
+=== バッチ取得(prefetch_related相当): product_idリストでまとめて2クエリ ===
+
+real	0m0.063s
+user	0m0.028s
+sys	0m0.015s

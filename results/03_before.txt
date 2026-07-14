@@ -1,0 +1,5 @@
+=== N+1パターン: 商品40件それぞれについてproduct_images/reviewsを個別クエリで取得 ===
+
+real	0m4.844s
+user	0m1.666s
+sys	0m0.643s
